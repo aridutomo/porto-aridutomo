@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Script from "next/script";
 import {
   CheckCircle,
   EnvelopeSimple,
@@ -40,6 +41,30 @@ const contactInfo: {
   },
 ];
 
+const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
+declare global {
+  interface Window {
+    grecaptcha?: {
+      ready: (cb: () => void) => void;
+      execute: (siteKey: string, opts: { action: string }) => Promise<string>;
+    };
+  }
+}
+
+function getRecaptchaToken(): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const g = window.grecaptcha;
+    if (!RECAPTCHA_SITE_KEY || !g) {
+      reject(new Error("reCAPTCHA belum siap"));
+      return;
+    }
+    g.ready(() => {
+      g.execute(RECAPTCHA_SITE_KEY, { action: "contact" }).then(resolve, reject);
+    });
+  });
+}
+
 export default function ContactSection() {
   const { t } = useLanguage();
   const [formData, setFormData] = useState({
@@ -47,6 +72,7 @@ export default function ContactSection() {
     email: "",
     subject: "",
     message: "",
+    website: "",
   });
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">(
     "idle"
@@ -56,25 +82,19 @@ export default function ContactSection() {
     e.preventDefault();
     setStatus("loading");
     try {
-      const res = await fetch("https://api.web3forms.com/submit", {
+      const token = await getRecaptchaToken();
+      const res = await fetch("/api/contact", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({
-          access_key: process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY,
-          from_name: "Portfolio Contact Form",
-          subject: formData.subject,
-          name: formData.name,
-          email: formData.email,
-          message: formData.message,
-        }),
+        body: JSON.stringify({ ...formData, token }),
       });
       const result = await res.json();
       if (result.success) {
         setStatus("success");
-        setFormData({ name: "", email: "", subject: "", message: "" });
+        setFormData({ name: "", email: "", subject: "", message: "", website: "" });
       } else {
         setStatus("error");
       }
@@ -151,9 +171,26 @@ export default function ContactSection() {
               onSubmit={handleSubmit}
               className="rounded-2xl border border-line bg-surface p-6"
             >
+              {RECAPTCHA_SITE_KEY && (
+                <Script
+                  src={`https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_SITE_KEY}`}
+                  strategy="afterInteractive"
+                />
+              )}
               <h3 className="text-base font-semibold text-foreground">
                 {t.contact.formTitle}
               </h3>
+              {/* Honeypot anti-bot: disembunyikan dari pengguna */}
+              <input
+                type="text"
+                name="website"
+                value={formData.website}
+                onChange={handleChange}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="absolute -left-[9999px] h-0 w-0 opacity-0"
+              />
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
                 <div>
                   <label htmlFor="name" className={labelClass}>

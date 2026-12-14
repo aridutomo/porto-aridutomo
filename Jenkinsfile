@@ -1,24 +1,15 @@
+// Deploy production -> https://aridutomo.anaki.id (dijalankan Jenkins di server KAWALI).
 pipeline {
     agent any
-
-    environment {
-        // Folder project di VPS yang sudah kita buat sebelumnya
-        PROJECT_DIR = '/opt/projects/porto-aridutomo'
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
     }
-
     stages {
-        stage('Deploy ke VPS') {
+        stage('Deploy') {
             steps {
-                script {
-                    // Jenkins akan menjalankan perintah ini di VPS
-                    sh """
-                        cd ${PROJECT_DIR}
-                        git pull origin main
-                        docker compose build --no-cache
-                        docker compose up -d
-                        docker image prune -f
-                    """
-                }
+                sh 'bash /home/KAWALI/infra/jenkins/pipelines/deploy-porto.sh production'
             }
         }
     }

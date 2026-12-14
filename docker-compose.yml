@@ -1,15 +1,35 @@
+# Deploy di server: /home/KAWALI/infra/jenkins/pipelines/deploy-porto.sh production
+# (memakai --env-file .env.production, lihat .env.example)
+name: porto-aridutomo
+
 services:
   nextjs-app:
-    build: . # Aktifkan kembali agar Jenkins bisa build dari Dockerfile
-    image: aridutomo12/porto-aridutomo:latest # Opsional: dipakai sebagai nama image hasil build
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY:-}
+    image: aridutomo12/porto-aridutomo:latest
     container_name: porto-aridutomo
-    restart: always
+    restart: unless-stopped
     expose:
       - "3000"
     environment:
-      - NODE_ENV=production
+      NODE_ENV: production
+      RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
+      RECAPTCHA_MIN_SCORE: ${RECAPTCHA_MIN_SCORE:-0.5}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      CONTACT_TO: ${CONTACT_TO:-}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     networks:
-      - web-network # GANTI menjadi web-network agar bisa terhubung ke Nginx & Jenkins
+      - web-network # Nginx (nginx-proxy) menjangkau container lewat network ini
 
 networks:
   web-network:
